@@ -1,4 +1,4 @@
-var C = 'bt-202612121254';
+var C = 'bt-202612121436';
 var SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/sc-1.png', 'icons/sc-2.png', 'icons/sc-sleep.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(C).then(function (c) { return c.addAll(SHELL); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
@@ -12,5 +12,6 @@ self.addEventListener('fetch', function (e) {
       .catch(function () { return caches.match('./'); }));
     return;
   }
-  e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request); }));
+  e.respondWith(fetch(e.request).then(function (r) { if (r.ok) { var cp = r.clone(); caches.open(C).then(function (c) { c.put(e.request, cp); }); } return r; })
+    .catch(function () { return caches.match(e.request); }));
 });
