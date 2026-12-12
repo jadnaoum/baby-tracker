@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Baby Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baby">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f2;
+    --surface: #ffffff;
+    --text: #191919;
+    --text2: #666666;
+    --line: #e7e4de;
+    --grid: #efede8;
+    --gridline: rgba(0, 0, 0, 0.055);
+    --sleep: #257de0;
+    --feed: #f47230;
+    --sleep-tint: rgba(37, 125, 224, 0.11);
+    --feed-tint: rgba(244, 114, 48, 0.13);
+    --danger: #c62828;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.05);
+    --r: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0e0e0f;
+      --surface: #191919;
+      --text: #efefef;
+      --text2: #9c9c9c;
+      --line: #2b2b2b;
+      --grid: #242424;
+      --gridline: rgba(255, 255, 255, 0.06);
+      --sleep: #338ced;
+      --feed: #e76624;
+      --sleep-tint: rgba(51, 140, 237, 0.17);
+      --feed-tint: rgba(231, 102, 36, 0.18);
+      --danger: #ef5350;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 14px 14px 110px; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 12px; }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--text2); font-size: 14px; }
+  .icon-btn { border: 0; background: var(--surface); width: 40px; height: 40px; border-radius: 12px; box-shadow: var(--shadow); font-size: 18px; }
+  .icon-btn.spin span { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .test-banner { background: #fff3cd; color: #6b4e00; border-radius: 12px; padding: 8px 12px; font-size: 14px; margin-bottom: 12px; }
+
+  /* status */
+  .status { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .stat { background: var(--surface); border-radius: var(--r); padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+  .stat-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-big { font-size: 26px; font-weight: 700; margin-top: 2px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 14px; color: var(--text2); white-space: pre-line; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sw.sleep { background: var(--sleep); }
+  .sw.feed { background: var(--feed); }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  /* quick buttons */
+  .quick { display: grid; gap: 10px; margin-bottom: 14px; }
+  .quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .qbtn {
+    border: 0; border-radius: var(--r); padding: 14px 12px; min-height: 76px; text-align: left;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px; position: relative;
+    transition: transform 0.08s ease, opacity 0.2s;
+  }
+  .qbtn:active { transform: scale(0.97); }
+  .qbtn.feed { background: var(--feed-tint); }
+  .qbtn.sleep { background: var(--sleep-tint); }
+  .qbtn .q-main { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .qbtn .q-sub { font-size: 14px; color: var(--text2); }
+  .qbtn.feed .q-main::before, .qbtn.sleep .q-main::before { content: ""; width: 12px; height: 12px; border-radius: 4px; flex: none; }
+  .qbtn.feed .q-main::before { background: var(--feed); }
+  .qbtn.sleep .q-main::before { background: var(--sleep); }
+  .qbtn.sleep.running { box-shadow: inset 0 0 0 2px var(--sleep); }
+  .qbtn.sleep.running .q-main::before { animation: pulse 1.6s ease-in-out infinite; }
+  .qbtn.sleep.running .q-main { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .qbtn[disabled] { opacity: 0.55; }
+  .qbtn.busy::after {
+    content: ""; position: absolute; right: 14px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+    border: 2px solid var(--text2); border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+
+  /* cards */
+  .card { background: var(--surface); border-radius: var(--r); padding: 14px; box-shadow: var(--shadow); margin-bottom: 14px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .card h2 { font-size: 17px; margin: 0; }
+  .legend { display: flex; gap: 12px; font-size: 13px; color: var(--text2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* schedule chart */
+  .chart { --hp: 24px; position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: grid; grid-template-columns: 26px repeat(4, 1fr); column-gap: 3px; }
+  .ch-head {
+    border: 0; background: transparent; border-radius: 12px; padding: 6px 2px 8px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
+  }
+  .ch-head.sel { background: var(--grid); }
+  .ch-day { font-weight: 700; font-size: 16px; }
+  .ch-date { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+  .ch-tot { font-size: 14px; font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 3px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ch-tot .sw { width: 9px; height: 9px; border-radius: 2px; }
+  .ch-axis { position: relative; height: calc(var(--hp) * 24); }
+  .ch-axis span { position: absolute; right: 4px; transform: translateY(-50%); font-size: 13px; font-weight: 600; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .ch-axis span.minor { font-size: 10px; font-weight: 400; opacity: 0.8; }
+  .ch-col {
+    position: relative; height: calc(var(--hp) * 24); border-radius: 8px;
+    background-image: repeating-linear-gradient(to bottom, var(--gridline) 0 1px, transparent 1px var(--hp));
+    background-color: color-mix(in srgb, var(--grid) 45%, transparent);
+  }
+  .ch-col.sel { background-color: var(--grid); }
+  .blk {
+    position: absolute; border: 0; padding: 0; width: 14px; left: calc(50% - 7px); border-radius: 4px; min-height: 3px;
+  }
+  .blk::after { content: ""; position: absolute; inset: -4px -14px; } /* bigger tap target than the mark */
+  .blk.sleep { background: var(--sleep); }
+  .blk.feed { background: var(--feed); z-index: 1; }
+  .blk.ct { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .blk.cb { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .blk.live {
+    background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 4px, transparent 4px 9px);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .blk.sel { width: 20px; left: calc(50% - 10px); z-index: 3; touch-action: none; box-shadow: 0 0 0 2px var(--surface), 0 4px 12px rgba(0,0,0,.3); }
+  .hdl { position: absolute; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--sleep); box-sizing: border-box; touch-action: none; z-index: 2; }
+  .hdl.top { top: -6px; }
+  .hdl.bot { bottom: -6px; }
+  .hdl::after { content: ""; position: absolute; inset: -13px; }
+  .ghost { position: absolute; left: 4px; right: 4px; z-index: 4; border-radius: 6px; border: 2px dashed var(--text2); background: color-mix(in srgb, var(--text) 9%, transparent); touch-action: none; box-sizing: border-box; }
+  .ghost .hdl { border-color: var(--text2); }
+  .ghost .hdl.top { top: -8px; }
+  .ghost .hdl.bot { bottom: -8px; }
+  .pop { position: absolute; left: 0; right: 0; z-index: 6; background: var(--surface); border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25), 0 0 0 1px var(--line); }
+  .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 15px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .pop-x { border: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--grid); color: var(--text); font-size: 14px; flex: none; }
+  .pop-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pb { border: 0; border-radius: 12px; padding: 12px 4px; font: inherit; font-size: 15px; font-weight: 700; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .pb small { font-size: 12px; font-weight: 500; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .pb.feed { background: var(--feed-tint); }
+  .pb.sleep { background: var(--sleep-tint); }
+  .pop-hint { font-size: 12px; color: var(--text2); text-align: center; margin-top: 8px; }
+  .now-line { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px solid var(--text); opacity: 0.55; pointer-events: none; }
+  .now-line::before { content: ""; position: absolute; left: -3px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+
+  /* day log */
+  .day-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 10px; padding: 0 2px; scrollbar-width: none; }
+  .chip {
+    border: 0; background: var(--grid); border-radius: 999px; padding: 8px 13px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--text);
+  }
+  .chip.sel { background: var(--text); color: var(--surface); }
+  .day-sum { font-size: 14px; color: var(--text2); margin: 0 2px 6px; }
+  .item {
+    display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; width: 100%;
+    border: 0; background: transparent; text-align: left; padding: 11px 4px; border-top: 1px solid var(--line);
+  }
+  .item:first-child { border-top: 0; }
+  .item .sw { width: 12px; height: 28px; border-radius: 4px; }
+  .item-main { font-weight: 600; }
+  .item-sub { font-size: 13px; color: var(--text2); }
+  .item-time { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .item-time small { display: block; font-weight: 400; color: var(--text2); font-size: 13px; }
+  .empty { color: var(--text2); padding: 14px 4px; font-size: 15px; }
+  .foot { text-align: center; font-size: 13px; color: var(--text2); margin-top: 6px; }
+  .foot a { color: var(--text2); }
+
+  .fab {
+    position: fixed; right: max(16px, calc(50% - 244px)); bottom: 20px; z-index: 5;
+    border: 0; border-radius: 999px; padding: 15px 22px; font-size: 17px; font-weight: 700;
+    background: var(--text); color: var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+
+  /* bottom sheet */
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 10; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; max-width: 520px; margin: 0 auto;
+    background: var(--surface); border-radius: 22px 22px 0 0; padding: 8px 16px 22px;
+    max-height: 92vh; overflow-y: auto; box-shadow: 0 -8px 30px rgba(0,0,0,.2);
+    animation: up 0.18s ease-out;
+  }
+  @keyframes up { from { transform: translateY(30px); opacity: 0.6; } }
+  .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 8px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .sheet-head h3 { margin: 0; font-size: 20px; }
+  .close { border: 0; background: var(--grid); width: 34px; height: 34px; border-radius: 50%; font-size: 16px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--grid); border-radius: 12px; padding: 3px; margin: 8px 0 4px; }
+  .seg button { border: 0; background: transparent; border-radius: 10px; padding: 9px; font-weight: 600; }
+  .seg button.sel { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .f-label { font-size: 13px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; margin: 16px 2px 8px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stepper { display: grid; grid-template-columns: 1fr 1fr 2.2fr 1fr 1fr; gap: 6px; align-items: stretch; }
+  .step { border: 0; background: var(--grid); border-radius: 12px; padding: 12px 0; font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .step:active, .chip:active, .choice button:active { transform: scale(0.96); }
+  .time-in {
+    width: 100%; min-width: 0; border: 2px solid var(--line); background: var(--surface); color: var(--text); border-radius: 12px;
+    font: 700 22px/1 -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif; text-align: center; padding: 8px 4px;
+    font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none;
+  }
+  .time-in::-webkit-date-and-time-value { text-align: center; }
+  .day-fixed { font-weight: 600; color: var(--text2); margin: -2px 2px 8px; }
+  .dur-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .dur-grid .step.sel { background: var(--sleep); color: #fff; }
+  .dur-val { display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice button { border: 2px solid var(--line); background: var(--surface); border-radius: 14px; padding: 13px 8px; font-weight: 700; font-size: 17px; }
+  .choice button small { display: block; font-weight: 400; font-size: 13px; color: var(--text2); }
+  .choice.feed button.sel { border-color: var(--feed); background: var(--feed-tint); }
+  .choice.sleep button.sel { border-color: var(--sleep); background: var(--sleep-tint); }
+  .end-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+  .warn { color: var(--text2); font-size: 14px; margin: 10px 2px 0; }
+  .warn::before { content: "⚠︎ "; }
+  .summary { margin: 16px 2px 0; padding: 12px 14px; background: var(--grid); border-radius: 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .err { color: var(--danger); font-size: 14px; margin: 10px 2px 0; min-height: 1px; }
+  .actions { display: grid; gap: 8px; margin-top: 14px; }
+  .primary { border: 0; border-radius: 14px; padding: 16px; font-size: 18px; font-weight: 700; background: var(--text); color: var(--surface); }
+  .primary[disabled] { opacity: 0.35; }
+  .del { border: 0; background: transparent; color: var(--danger); font-weight: 600; padding: 12px; border-radius: 12px; }
+  .del.armed { background: var(--danger); color: #fff; }
+
+  .toast {
+    position: fixed; left: 12px; right: 12px; bottom: 86px; z-index: 20; max-width: 496px; margin: 0 auto;
+    background: var(--text); color: var(--surface); border-radius: 14px; padding: 12px 14px; font-size: 15px;
+    display: flex; gap: 10px; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); white-space: pre-line;
+    animation: up 0.18s ease-out;
+  }
+  .toast .t-msg { flex: 1; }
+  .toast button { border: 0; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; padding: 6px; }
+  .toast.error { background: var(--danger); color: #fff; }
+  .nudge { background: var(--sleep-tint); border: 2px solid var(--sleep); border-radius: var(--r); padding: 12px 14px; margin-bottom: 10px; font-size: 15px; }
+  .nudge-btns { display: flex; gap: 8px; margin-top: 10px; }
+  .nudge-btns button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; background: var(--surface); }
+  .nudge-btns #nudge-fix { background: var(--text); color: var(--surface); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="title">Baby tracker</div>
+      <div class="sub" id="today-label"></div>
+    </div>
+    <button class="icon-btn" id="refresh" aria-label="Refresh"><span>↻</span></button>
+  </header>
+  <div class="test-banner" id="test-banner" hidden>Test mode: this writes to the TEST tabs, not the real log.</div>
+
+  <div class="nudge" id="nudge" hidden>
+    <div id="nudge-msg"></div>
+    <div class="nudge-btns"><button id="nudge-fix">Fix wake-up time</button><button id="nudge-ok">Still asleep</button></div>
+  </div>
+
+  <section class="status">
+    <div class="stat">
+      <div class="stat-label"><i class="sw feed"></i>Last feed</div>
+      <div class="stat-big" id="st-feed">–</div>
+      <div class="stat-sub" id="st-feed-sub">&nbsp;</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label"><i class="sw sleep" id="st-sleep-dot"></i><span id="st-sleep-label">Awake</span></div>
+      <div class="stat-big" id="st-sleep">–</div>
+      <div class="stat-sub" id="st-sleep-sub">&nbsp;</div>
+    </div>
+  </section>
+
+  <section class="quick">
+    <div class="quick-row">
+      <button class="qbtn feed" data-breasts="1"><span class="q-main">1 breast</span><span class="q-sub">just finished · 20 min</span></button>
+      <button class="qbtn feed" data-breasts="2"><span class="q-main">2 breasts</span><span class="q-sub">just finished · 40 min</span></button>
+    </div>
+    <button class="qbtn sleep" id="q-sleep"><span class="q-main" id="q-sleep-main">Fell asleep</span><span class="q-sub" id="q-sleep-sub">start the sleep timer</span></button>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Last 4 days</h2>
+      <div class="legend"><span><i class="sw sleep"></i>Sleep</span><span><i class="sw feed"></i>Feed</span></div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+
+  <div class="foot"><a id="setup-link" href="#">Set up one-tap buttons on your phone</a></div>
+</div>
+
+<button class="fab" id="add-btn">+ Add</button>
+<div class="backdrop" id="backdrop" hidden></div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="toast" id="toast" hidden><span class="t-msg" id="toast-msg"></span><button id="toast-act" hidden></button></div>
+
+<script>
+/* Installable-app bridge: stands in for google.script.run and the server-filled BOOT. */
+(function () {
+  var KEY = 'bt-api', q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+  var test = q.get('test') === '1';
+  if (h.get('api')) {
+    localStorage.setItem(KEY, h.get('api'));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  var API = localStorage.getItem(KEY);
+  var DKEY = 'bt-data' + (test ? '-test' : '');
+  function load() { try { return JSON.parse(localStorage.getItem(DKEY)); } catch (e) { return null; } }
+  function keep(d) { try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch (e) {} }
+  function call(body) {
+    if (!API) return Promise.reject(new Error('This phone is not connected yet.'));
+    body.test = test;
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error); return j.value; });
+  }
+  function runner(ok, fail) {
+    function go(p, pick) { p.then(function (v) { keep(pick(v)); ok && ok(v); }, function (e) { fail && fail(e); }); }
+    return {
+      withSuccessHandler: function (f) { return runner(f, fail); },
+      withFailureHandler: function (f) { return runner(ok, f); },
+      getData: function () { go(call({ fn: 'getData' }), function (v) { return v; }); },
+      runAction: function (op, payload) { go(call({ fn: 'runAction', op: op, payload: payload || {} }), function (v) { return v.data; }); }
+    };
+  }
+  window.google = { script: { run: runner(null, null) } };
+  window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 20, 2: 40 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
+  window.APP_NEEDS_LINK = !API;
+  window.APP_VERSION = '202612121247';
+})();
+</script>
+<script>document.getElementById('setup-link').href = BOOT.appUrl + '?page=setup';</script>
+<script>
+(function () {
+  'use strict';
+  var MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  var FEED_MIN = BOOT.feedMinutes;
+  var DAYS_SHOWN = 4;
+  var S = { data: BOOT.data, test: BOOT.test, day: 0, busy: false };
+  var E = null; // the entry open in the editor
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ------------------------------------------------------------ time helpers
+  var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function now() { return Date.now(); }
+  function hm(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dur(ms) {
+    var m = Math.max(0, Math.round(ms / MIN)), h = Math.floor(m / 60);
+    m = m % 60;
+    return h ? h + 'h ' + pad(m) + 'm' : m + 'm';
+  }
+  function shortDur(ms) { var m = Math.round(ms / MIN), h = Math.floor(m / 60); return h ? h + 'h' + pad(m % 60) : (m % 60) + 'm'; }
+  function ago(ms) { return ms < MIN ? 'just now' : dur(ms) + ' ago'; }
+  function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h + ':' + pad(m) + ':' + pad(s % 60); }
+  function soFar(ms) { return ms < MIN ? '< 1m' : dur(ms); }
+  function dayStart(k) { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - k).getTime(); }
+  function dayEnd(k) { return dayStart(k - 1); }
+  function dayOffsetOf(t) { for (var k = -1; k < 400; k++) if (t >= dayStart(k)) return k; return 0; }
+  function dayShort(k) { if (k === 0) return 'Today'; return WD[new Date(dayStart(k)).getDay()]; }
+  function dayLong(k) {
+    if (k === 0) return 'Today';
+    var d = new Date(dayStart(k));
+    return WDL[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
+  }
+  function dateNum(k) { var d = new Date(dayStart(k)); return d.getDate() + ' ' + MON[d.getMonth()]; }
+  function round5(t) { return Math.round(t / (5 * MIN)) * 5 * MIN; }
+  function floorMin(t) { return Math.floor(t / MIN) * MIN; }
+  function toInput(t) { return hm(t); }
+  function fromInput(v, dayK) {
+    var p = /^(\d{1,2}):(\d{2})/.exec(v || '');
+    if (!p) return null;
+    var d = new Date(dayStart(dayK));
+    d.setHours(Number(p[1]), Number(p[2]), 0, 0);
+    return d.getTime();
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ------------------------------------------------------------ data helpers
+  function endOf(s) { return s.end == null ? now() : s.end; }
+  function running() {
+    var r = null;
+    S.data.sleeps.forEach(function (s) { if (s.end == null && (!r || s.start > r.start)) r = s; });
+    return r;
+  }
+  function feedsSorted() { return S.data.feeds.slice().sort(function (a, b) { return a.start - b.start; }); }
+  function lastFeed() {
+    var f = null;
+    S.data.feeds.forEach(function (x) { if (x.end <= now() + MIN && (!f || x.end > f.end)) f = x; });
+    return f;
+  }
+  function lastSleepEnd() {
+    var e = null;
+    S.data.sleeps.forEach(function (s) { if (s.end != null && (e == null || s.end > e)) e = s.end; });
+    return e;
+  }
+  function dayStats(k) {
+    var a = dayStart(k), b = dayEnd(k), sleep = 0, longest = 0, feeds = 0;
+    S.data.sleeps.forEach(function (s) {
+      var e = endOf(s), ov = Math.min(e, b) - Math.max(s.start, a);
+      if (ov > 0) sleep += ov;
+      if (s.start >= a && s.start < b) longest = Math.max(longest, e - s.start);
+    });
+    S.data.feeds.forEach(function (f) { if (f.start >= a && f.start < b) feeds++; });
+    return { sleep: sleep, longest: longest, feeds: feeds };
+  }
+  function findEntry(kind, id) {
+    var list = kind === 'feed' ? S.data.feeds : S.data.sleeps;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  // ------------------------------------------------------------ server
+  function server(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      r[fn].apply(r, args);
+    });
+  }
+  function errText(e) {
+    var m = (e && e.message) || String(e);
+    if (/NetworkError|Failed to fetch|network/i.test(m)) return 'Could not reach Google. Check your connection and try again.';
+    return m.replace(/^Exception:\s*/, '');
+  }
+  function act(op, payload) {
+    return server('runAction', op, payload || {}, S.test).then(function (res) {
+      S.data = res.data;
+      render();
+      return res.result;
+    });
+  }
+  var refreshing = false;
+  function refresh(manual) {
+    if (refreshing) return;
+    refreshing = true;
+    if (manual) $('refresh').classList.add('spin');
+    server('getData', S.test).then(function (d) {
+      S.data = d;
+      render();
+    }).catch(function (e) {
+      if (manual) toast(errText(e), { error: true });
+    }).then(function () {
+      refreshing = false;
+      $('refresh').classList.remove('spin');
+    });
+  }
+
+  // ------------------------------------------------------------ render
+  function render() {
+    var t = new Date();
+    $('today-label').textContent = WDL[t.getDay()] + ' ' + t.getDate() + ' ' + MON[t.getMonth()];
+    $('test-banner').hidden = !S.test;
+    renderStatus();
+    renderChart();
+  }
+
+  function renderStatus() {
+    var f = lastFeed();
+    if (f) {
+      $('st-feed').textContent = ago(now() - f.end);
+      $('st-feed-sub').textContent = (f.breasts === 2 ? '2 breasts' : '1 breast') + '\n' + hm(f.start) + '–' + hm(f.end);
+    } else {
+      $('st-feed').textContent = '–';
+      $('st-feed-sub').textContent = 'nothing logged yet';
+    }
+    var r = running();
+    var long = r && now() - r.start > 5 * HOUR && dismissedNudge !== r.id;
+    $('nudge').hidden = !long;
+    if (long) $('nudge-msg').textContent = 'The sleep timer has been running for ' + dur(now() - r.start) + ' (since ' + hm(r.start) + '). Did someone forget to stop it?';
+    $('st-sleep-dot').classList.toggle('pulse', !!r);
+    if (r) {
+      $('st-sleep-label').textContent = 'Asleep';
+      $('st-sleep').textContent = soFar(now() - r.start);
+      $('st-sleep-sub').textContent = 'since ' + hm(r.start);
+      $('q-sleep').classList.add('running');
+      $('q-sleep-main').textContent = clock(now() - r.start);
+      $('q-sleep-sub').textContent = 'asleep since ' + hm(r.start) + ' · tap when he wakes up';
+    } else {
+      var e = lastSleepEnd();
+      $('st-sleep-label').textContent = 'Awake';
+      $('st-sleep').textContent = e != null ? soFar(now() - e) : '–';
+      $('st-sleep-sub').textContent = e != null ? 'since ' + hm(e) : 'no sleep logged yet';
+      $('q-sleep').classList.remove('running');
+      $('q-sleep-main').textContent = 'Fell asleep';
+      $('q-sleep-sub').textContent = 'start the sleep timer';
+    }
+  }
+
+  function renderChart() {
+    var html = '<div></div>';
+    for (var k = DAYS_SHOWN - 1; k >= 0; k--) {
+      var st = dayStats(k);
+      html += '<button class="ch-head' + (k === S.day ? ' sel' : '') + '" data-day="' + k + '">' +
+        '<span class="ch-day">' + dayShort(k) + '</span><span class="ch-date">' + dateNum(k) + '</span>' +
+        '<span class="ch-tot"><i class="sw sleep"></i>' + shortDur(st.sleep) + '</span>' +
+        '<span class="ch-tot"><i class="sw feed"></i>' + st.feeds + (st.feeds === 1 ? ' feed' : ' feeds') + '</span></button>';
+    }
+    html += '<div class="ch-axis">';
+    for (var h = 0; h <= 24; h++) html += '<span class="' + (h % 3 ? 'minor' : '') + '" style="top:calc(var(--hp) * ' + h + ')">' + pad(h) + '</span>';
+    html += '</div>';
+    for (k = DAYS_SHOWN - 1; k >= 0; k--) html += '<div class="ch-col' + (k === S.day ? ' sel' : '') + '" data-day="' + k + '">' + blocks(k) + '</div>';
+    if (SEL && SEL.ghost) html += popHTML();
+    $('chart').innerHTML = html;
+    placePop();
+  }
+
+  function blocks(k) {
+    var a = dayStart(k), b = dayEnd(k), span = b - a, t = now(), out = '';
+    var H = 24 * parseFloat(getComputedStyle($('chart')).getPropertyValue('--hp') || 24);
+    function y(ms) { return (ms - a) / span * H; }
+    function blk(kind, e, s0, e0, label) {
+      var sel = SEL && !SEL.ghost && SEL.kind === kind && SEL.id === e.id;
+      if (sel) { s0 = SEL.start; e0 = SEL.live ? t : SEL.end; }
+      if (e0 <= a || s0 >= b) return;
+      var top = y(Math.max(s0, a)), bot = y(Math.min(e0, b));
+      var hgt = Math.max(bot - top - 2, 3); // 2px surface gap between touching blocks
+      out += '<button class="blk ' + kind + (e.end == null && kind === 'sleep' ? ' live' : '') +
+        (s0 < a ? ' ct' : '') + (e0 > b ? ' cb' : '') + (sel ? ' sel' : '') + '" data-kind="' + kind + '" data-id="' + esc(e.id) + '" style="top:' + (top + 1).toFixed(1) + 'px;height:' + hgt.toFixed(1) + 'px" aria-label="' + esc(label) + '">' +
+        (sel && kind === 'sleep' && s0 >= a ? '<i class="hdl top" data-h="top"></i>' : '') +
+        (sel && kind === 'sleep' && !SEL.live && e0 <= b ? '<i class="hdl bot" data-h="bot"></i>' : '') + '</button>';
+    }
+    S.data.sleeps.forEach(function (s) {
+      var e = endOf(s);
+      blk('sleep', s, s.start, e, 'Sleep ' + hm(s.start) + '–' + (s.end == null ? 'now' : hm(e)) + ', ' + dur(e - s.start));
+    });
+    S.data.feeds.forEach(function (f) {
+      blk('feed', f, f.start, f.end, 'Feed ' + hm(f.start) + '–' + hm(f.end) + ', ' + f.breasts + ' breast' + (f.breasts === 2 ? 's' : ''));
+    });
+    if (SEL && SEL.ghost && SEL.end > a && SEL.start < b) {
+      var gt = y(Math.max(SEL.start, a)), gb = y(Math.min(SEL.end, b));
+      out += '<div class="ghost" style="top:' + gt.toFixed(1) + 'px;height:' + Math.max(gb - gt, 6).toFixed(1) + 'px">' +
+        (SEL.start >= a ? '<i class="hdl top" data-h="top"></i>' : '') +
+        (SEL.end <= b ? '<i class="hdl bot" data-h="bot"></i>' : '') + '</div>';
+    }
+    if (k === 0) out += '<div class="now-line" style="top:' + y(t).toFixed(1) + 'px"></div>';
+    return out;
+  }
+
+  function renderLog() {
+    if (!$('log')) return; // day log section removed from the page
+    var k = S.day, a = dayStart(k), b = dayEnd(k);
+    var tabs = '';
+    for (var i = 0; i < DAYS_SHOWN; i++) tabs += '<button class="chip' + (i === k ? ' sel' : '') + '" data-day="' + i + '">' + (i < 2 ? dayLong(i) : WD[new Date(dayStart(i)).getDay()] + ' ' + new Date(dayStart(i)).getDate()) + '</button>';
+    $('day-tabs').innerHTML = tabs;
+    $('log-title').textContent = dayLong(k);
+    var st = dayStats(k);
+    $('day-sum').textContent = 'Sleep ' + dur(st.sleep) + ' · ' + st.feeds + (st.feeds === 1 ? ' feed' : ' feeds') +
+      (st.longest ? ' · longest sleep ' + dur(st.longest) : '');
+
+    var fs = feedsSorted();
+    var items = [];
+    S.data.sleeps.forEach(function (s) { if (endOf(s) > a && s.start < b) items.push({ kind: 'sleep', e: s }); });
+    fs.forEach(function (f, idx) { if (f.start >= a && f.start < b) items.push({ kind: 'feed', e: f, prev: idx > 0 ? fs[idx - 1] : null }); });
+    items.sort(function (x, y) { return y.e.start - x.e.start; });
+
+    if (!items.length) {
+      $('log').innerHTML = '<div class="empty">' + (k === 0 ? 'Nothing logged yet today. Use the buttons above, or + Add for something that already happened.' : 'Nothing logged this day.') + '</div>';
+      return;
+    }
+    $('log').innerHTML = items.map(function (it) {
+      var e = it.e, main, sub, time, small;
+      if (it.kind === 'feed') {
+        main = 'Feed · ' + (e.breasts === 2 ? '2 breasts' : '1 breast');
+        sub = it.prev ? dur(e.start - it.prev.start) + ' after previous feed' : '';
+        time = hm(e.start) + '–' + hm(e.end);
+        small = FEED_MIN[e.breasts] + ' min';
+      } else {
+        var live = e.end == null;
+        main = live ? 'Sleeping now' : 'Sleep · ' + dur(e.end - e.start);
+        sub = live ? 'asleep for ' + dur(now() - e.start) : (e.start < a ? 'started ' + dayLong(dayOffsetOf(e.start)).toLowerCase() : '');
+        time = hm(e.start) + '–' + (live ? 'now' : hm(e.end));
+        small = live ? 'timer running' : '';
+      }
+      return '<button class="item" data-kind="' + it.kind + '" data-id="' + esc(e.id) + '">' +
+        '<i class="sw ' + it.kind + (it.kind === 'sleep' && e.end == null ? ' pulse' : '') + '"></i>' +
+        '<span><div class="item-main">' + esc(main) + '</div>' + (sub ? '<div class="item-sub">' + esc(sub) + '</div>' : '') + '</span>' +
+        '<span class="item-time">' + time + (small ? '<small>' + esc(small) + '</small>' : '') + '</span></button>';
+    }).join('');
+  }
+
+  // ------------------------------------------------------------ toast
+  var toastTimer = null;
+  function toast(msg, opt) {
+    opt = opt || {};
+    $('toast-msg').textContent = msg;
+    $('toast').classList.toggle('error', !!opt.error);
+    var btn = $('toast-act');
+    btn.hidden = !opt.action;
+    if (opt.action) {
+      btn.textContent = opt.action;
+      btn.onclick = function () { hideToast(); opt.onAction(); };
+    }
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, opt.error ? 7000 : 5000);
+  }
+  function hideToast() { $('toast').hidden = true; }
+  function buzz() { if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} }
+
+  // ------------------------------------------------------------ quick buttons
+  function setBusy(btn, on) {
+    S.busy = on;
+    document.querySelectorAll('.qbtn').forEach(function (b) { b.disabled = on; });
+    if (btn) btn.classList.toggle('busy', on);
+  }
+  document.querySelectorAll('.qbtn.feed').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (S.busy) return;
+      buzz();
+      setBusy(btn, true);
+      act('quickFeed', { breasts: Number(btn.getAttribute('data-breasts')) }).then(function (r) {
+        toast(r.message, { action: 'Edit', onAction: function () { openEdit('feed', r.feedId); } });
+      }).catch(function (e) { toast(errText(e), { error: true }); })
+        .then(function () { setBusy(btn, false); });
+    });
+  });
+  $('q-sleep').addEventListener('click', function () {
+    if (S.busy) return;
+    buzz();
+    var btn = $('q-sleep');
+    setBusy(btn, true);
+    act('toggleSleep').then(function (r) {
+      toast(r.message, r.sleepId ? { action: 'Edit', onAction: function () { openEdit('sleep', r.sleepId); } } : {});
+    }).catch(function (e) { toast(errText(e), { error: true }); })
+      .then(function () { setBusy(btn, false); });
+  });
+
+  var dismissedNudge = null;
+  $('nudge-ok').addEventListener('click', function () { var r = running(); dismissedNudge = r && r.id; renderStatus(); });
+  $('nudge-fix').addEventListener('click', function () {
+    var r = running();
+    if (!r) return;
+    openEdit('sleep', r.id);
+    E.end = Math.max(E.start + 5 * MIN, floorMin(now()));
+    syncSheet();
+  });
+
+  // ------------------------------------------------------------ chart: tap, hold and drag (like Google Calendar)
+  // Tap an empty spot: a placeholder box appears with buttons to log it as a feed or a sleep.
+  // Press and hold a block: pick it up and drag it to a new time (or day). A picked-up sleep gets
+  // handles on its top and bottom edges to change when it started or ended. Every change has Undo.
+  function selectDay(k) { S.day = k; renderChart(); }
+  var SEL = null;  // {ghost:true,start,end} or {kind,id,start,end,live}
+  var G = null;    // the gesture in progress
+  var LONG_MS = 350, lastTouch = 0;
+  var chartEl = $('chart');
+
+  function colAt(x) {
+    var best = null, bd = Infinity;
+    chartEl.querySelectorAll('.ch-col').forEach(function (c) {
+      var r = c.getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (d < bd) { bd = d; best = c; }
+    });
+    return best;
+  }
+  function timeAt(x, y) {
+    var c = colAt(x);
+    if (!c) return null;
+    var k = Number(c.getAttribute('data-day')), r = c.getBoundingClientRect();
+    var frac = Math.min(Math.max((y - r.top) / r.height, 0), 1);
+    return { k: k, t: dayStart(k) + frac * (dayEnd(k) - dayStart(k)) };
+  }
+
+  function onDown(x, y, target, touch) {
+    if (G || target.closest('.pop') || !target.closest('.ch-col')) return false;
+    var p = timeAt(x, y);
+    G = { x: x, y: y, t0: p ? p.t : 0, touch: touch, target: target, mode: null, dragging: false, moved: false, timer: null };
+    var h = target.closest('.hdl'), gh = target.closest('.ghost'), b = target.closest('.blk');
+    if (h && SEL) return startDrag(h.getAttribute('data-h'));
+    if (gh && SEL && SEL.ghost) return startDrag('move');
+    if (b && SEL && !SEL.ghost && b.getAttribute('data-id') === SEL.id && b.getAttribute('data-kind') === SEL.kind) return startDrag('move');
+    if (b) {
+      G.timer = setTimeout(function () {
+        if (!G || G.dragging) return;
+        var kind = b.getAttribute('data-kind'), e = findEntry(kind, b.getAttribute('data-id'));
+        if (!e) return;
+        SEL = { kind: kind, id: e.id, start: e.start, end: e.end, live: kind === 'sleep' && e.end == null };
+        buzz();
+        startDrag('move');
+        renderChart();
+      }, LONG_MS);
+    }
+    return true;
+  }
+  function startDrag(mode) {
+    G.mode = mode;
+    G.dragging = true;
+    G.orig = { start: SEL.start, end: SEL.end };
+    chartEl.classList.add('dragging');
+    return true;
+  }
+  function onMove(x, y, ev) {
+    if (!G) return;
+    if (!G.dragging) {
+      if (Math.abs(x - G.x) > 8 || Math.abs(y - G.y) > 8) endGesture(); // a scroll, not a tap or hold
+      return;
+    }
+    if (ev.cancelable) ev.preventDefault();
+    dragTo(x, y);
+  }
+  function dragTo(x, y) {
+    var p = timeAt(x, y);
+    if (!p) return;
+    var t = p.t, s = SEL, o = G.orig, lim = floorMin(now()), lo = dayStart(DAYS_SHOWN - 1);
+    if (G.mode === 'move') {
+      var raw = t - G.t0;
+      if (!G.moved && Math.abs(raw) < 3 * MIN) return;
+      G.moved = true;
+      var len = (s.live ? now() : o.end) - o.start;
+      var st = round5(o.start + raw);
+      st = Math.max(Math.min(st, s.live ? lim - MIN : lim - len), lo);
+      s.start = st;
+      if (!s.live) s.end = st + len;
+    } else if (G.mode === 'top') {
+      G.moved = true;
+      var top = s.live ? lim : s.end;
+      s.start = Math.max(Math.min(round5(o.start + t - G.t0), top - 5 * MIN), lo, s.live ? lo : top - DAY);
+    } else {
+      G.moved = true;
+      s.end = Math.max(Math.min(round5(o.end + t - G.t0), lim, s.start + DAY), s.start + 5 * MIN);
+    }
+    renderChart();
+  }
+  function endGesture() {
+    if (G) clearTimeout(G.timer);
+    G = null;
+    chartEl.classList.remove('dragging');
+  }
+  function onUp(x, y) {
+    if (!G) return false;
+    var g = G;
+    endGesture();
+    if (g.dragging) {
+      if (g.moved && SEL && !SEL.ghost) commitMove();
+      else renderChart();
+      return true;
+    }
+    tapAt(g.target, x, y);
+    return true;
+  }
+  function onCancel() {
+    if (G && G.dragging && SEL) { SEL.start = G.orig.start; SEL.end = G.orig.end; }
+    endGesture();
+    renderChart();
+  }
+
+  function tapAt(target, x, y) {
+    var b = target.closest('.blk');
+    if (b) {
+      SEL = null;
+      renderChart();
+      return openEdit(b.getAttribute('data-kind'), b.getAttribute('data-id'));
+    }
+    if (SEL && !SEL.ghost) { SEL = null; return renderChart(); } // tap away to put a picked-up block down
+    var p = timeAt(x, y);
+    if (!p) return;
+    var a = dayStart(p.k), st = a + Math.floor((p.t - a) / (15 * MIN)) * 15 * MIN;
+    var lim = floorMin(now());
+    if (st > lim - 5 * MIN) { SEL = null; renderChart(); return toast('Tap a time that has already happened.'); }
+    SEL = { ghost: true, start: st, end: Math.min(st + HOUR, lim) };
+    S.day = p.k;
+    renderChart();
+  }
+
+  var saveQ = Promise.resolve();
+  function queueAct(op, p) {
+    var run = function () { return act(op, p); };
+    var pr = saveQ.then(run, run);
+    saveQ = pr.catch(function () {});
+    return pr;
+  }
+  function failed(e) { toast(errText(e), { error: true }); refresh(); }
+
+  function commitMove() {
+    var s = SEL, kind = s.kind, e = findEntry(kind, s.id);
+    if (!e) { SEL = null; renderChart(); return refresh(); }
+    var op = kind === 'feed' ? 'saveFeed' : 'saveSleep';
+    var before = kind === 'feed' ? { id: e.id, start: e.start, breasts: e.breasts } : { id: e.id, start: e.start, end: e.end };
+    var after = kind === 'feed' ? { id: e.id, start: s.start, breasts: e.breasts } : { id: e.id, start: s.start, end: s.live ? null : s.end };
+    e.start = after.start;
+    e.end = kind === 'feed' ? after.start + FEED_MIN[e.breasts] * MIN : after.end;
+    renderChart();
+    renderStatus();
+    queueAct(op, after).then(function (r) {
+      toast(r.message, { action: 'Undo', onAction: function () {
+        SEL = null;
+        queueAct(op, before).then(function () { toast('Undone'); }).catch(failed);
+      } });
+    }).catch(failed);
+  }
+
+  function commitGhost(what) {
+    var g = SEL, kind = what === 'sl' ? 'sleep' : 'feed';
+    SEL = null;
+    var p = kind === 'sleep' ? { start: g.start, end: g.end } : { start: g.start, breasts: what === 'f2' ? 2 : 1 };
+    var tmp = kind === 'sleep' ? { id: 'tmp', start: p.start, end: p.end } : { id: 'tmp', start: p.start, end: p.start + FEED_MIN[p.breasts] * MIN, breasts: p.breasts };
+    S.data[kind === 'feed' ? 'feeds' : 'sleeps'].push(tmp);
+    renderChart();
+    renderStatus();
+    buzz();
+    queueAct(kind === 'feed' ? 'saveFeed' : 'saveSleep', p).then(function (r) {
+      toast(r.message, r.id ? { action: 'Undo', onAction: function () {
+        queueAct(kind === 'feed' ? 'deleteFeed' : 'deleteSleep', { id: r.id }).then(function () { toast('Removed'); }).catch(failed);
+      } } : {});
+    }).catch(failed);
+  }
+
+  function popHTML() {
+    var g = SEL;
+    return '<div class="pop" role="dialog" aria-label="Add at ' + hm(g.start) + '">' +
+      '<div class="pop-head"><span>' + dayLong(dayOffsetOf(g.start)) + ' · ' + hm(g.start) + '–' + hm(g.end) + '</span>' +
+      '<button class="pop-x" data-g="x" aria-label="Cancel">✕</button></div>' +
+      '<div class="pop-row">' +
+      '<button class="pb feed" data-g="f1">1 breast<small>' + hm(g.start) + '–' + hm(g.start + FEED_MIN[1] * MIN) + '</small></button>' +
+      '<button class="pb feed" data-g="f2">2 breasts<small>' + hm(g.start) + '–' + hm(g.start + FEED_MIN[2] * MIN) + '</small></button>' +
+      '<button class="pb sleep" data-g="sl">Sleep<small>' + dur(g.end - g.start) + '</small></button>' +
+      '</div><div class="pop-hint">Drag the box or its handles to change the time</div></div>';
+  }
+  function placePop() {
+    var pop = chartEl.querySelector('.pop'), gs = chartEl.querySelectorAll('.ghost');
+    if (!pop || !gs.length) return;
+    var cr = chartEl.getBoundingClientRect();
+    var top = gs[0].getBoundingClientRect().top - cr.top, bot = gs[gs.length - 1].getBoundingClientRect().bottom - cr.top;
+    var y = bot + 10;
+    if (y + pop.offsetHeight > chartEl.offsetHeight) y = Math.max(0, top - pop.offsetHeight - 10);
+    pop.style.top = y + 'px';
+  }
+
+  // Touch: follow the finger on the element it started on (the chart is redrawn while dragging).
+  chartEl.addEventListener('touchstart', function (ev) {
+    lastTouch = Date.now();
+    if (ev.touches.length > 1) { if (G) onCancel(); return; }
+    var t0 = ev.touches[0], tgt = ev.target;
+    if (!onDown(t0.clientX, t0.clientY, tgt, true)) return;
+    function mv(e) { var t = e.touches[0]; if (t) onMove(t.clientX, t.clientY, e); }
+    function off() { tgt.removeEventListener('touchmove', mv); tgt.removeEventListener('touchend', up); tgt.removeEventListener('touchcancel', cancel); }
+    function up(e) { lastTouch = Date.now(); off(); var t = e.changedTouches[0]; if (onUp(t.clientX, t.clientY) && e.cancelable) e.preventDefault(); }
+    function cancel() { off(); onCancel(); }
+    tgt.addEventListener('touchmove', mv, { passive: false });
+    tgt.addEventListener('touchend', up, { passive: false });
+    tgt.addEventListener('touchcancel', cancel);
+  }, { passive: true });
+  // Mouse (computer): same gestures.
+  chartEl.addEventListener('mousedown', function (ev) {
+    if (ev.button !== 0 || Date.now() - lastTouch < 800) return;
+    if (onDown(ev.clientX, ev.clientY, ev.target, false)) ev.preventDefault();
+  });
+  window.addEventListener('mousemove', function (ev) { if (G && !G.touch) onMove(ev.clientX, ev.clientY, ev); });
+  window.addEventListener('mouseup', function (ev) { if (G && !G.touch) onUp(ev.clientX, ev.clientY); });
+  chartEl.addEventListener('contextmenu', function (ev) { if (ev.target.closest('.ch-col')) ev.preventDefault(); });
+  // Clicks: popup buttons, day headers, and the keyboard (taps on the columns are handled above).
+  chartEl.addEventListener('click', function (ev) {
+    var pb = ev.target.closest('.pop [data-g]');
+    if (pb) {
+      var w = pb.getAttribute('data-g');
+      if (w === 'x') { SEL = null; renderChart(); } else commitGhost(w);
+      return;
+    }
+    var head = ev.target.closest('.ch-head');
+    if (head) return selectDay(Number(head.getAttribute('data-day')));
+    if (ev.detail !== 0) return;
+    var b = ev.target.closest('.blk');
+    if (b) openEdit(b.getAttribute('data-kind'), b.getAttribute('data-id'));
+  });
+  document.addEventListener('click', function (ev) {
+    if (SEL && !ev.target.closest('#chart') && !ev.target.closest('#toast')) { SEL = null; renderChart(); }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && SEL) { SEL = null; renderChart(); } });
+  if ($('day-tabs')) $('day-tabs').addEventListener('click', function (ev) {
+    var c = ev.target.closest('.chip');
+    if (c) selectDay(Number(c.getAttribute('data-day')));
+  });
+  if ($('log')) $('log').addEventListener('click', function (ev) {
+    var it = ev.target.closest('.item');
+    if (it) openEdit(it.getAttribute('data-kind'), it.getAttribute('data-id'));
+  });
+  $('add-btn').addEventListener('click', function () { openAdd(null, null); });
+  $('refresh').addEventListener('click', function () { refresh(true); });
+
+  // ------------------------------------------------------------ editor
+  function lastBreasts() { var f = lastFeed(); return f ? f.breasts : 1; }
+  function otherRunning() {
+    var r = running();
+    return r && (!E || r.id !== E.id) ? r : null;
+  }
+
+  function openAdd(kind, at) {
+    var t = now();
+    kind = kind || 'feed';
+    var start = at != null ? Math.min(at, floorMin(t)) : (kind === 'feed' ? round5(t - 40 * MIN) : round5(t - 60 * MIN));
+    E = { mode: 'add', type: kind, id: null, start: start, breasts: lastBreasts(), end: null, armed: false, saving: false, touched: false, fromChart: at != null };
+    if (kind === 'sleep') E.end = Math.min(start + 60 * MIN, floorMin(t));
+    openSheet();
+  }
+
+  function openEdit(kind, id) {
+    var e = findEntry(kind, id);
+    if (!e) { toast('That entry was changed on the other phone. Refreshing.'); refresh(); return; }
+    E = { mode: 'edit', type: kind, id: e.id, start: e.start, breasts: e.breasts || 1, end: e.end, armed: false, saving: false };
+    openSheet();
+  }
+
+  function openSheet() {
+    hideToast();
+    $('backdrop').hidden = false;
+    $('sheet').hidden = false;
+    buildSheet();
+  }
+  function closeSheet() {
+    $('backdrop').hidden = true;
+    $('sheet').hidden = true;
+    E = null;
+  }
+  $('backdrop').addEventListener('click', closeSheet);
+
+  function stepperHTML(prefix, inner) {
+    return '<div class="stepper">' +
+      '<button class="step" data-step="' + prefix + '" data-d="-30">−30</button>' +
+      '<button class="step" data-step="' + prefix + '" data-d="-15">−15</button>' + inner +
+      '<button class="step" data-step="' + prefix + '" data-d="15">+15</button>' +
+      '<button class="step" data-step="' + prefix + '" data-d="30">+30</button></div>';
+  }
+
+  function buildSheet() {
+    var isFeed = E.type === 'feed';
+    var title = (E.mode === 'add' ? 'Add ' : 'Edit ') + (isFeed ? 'feed' : 'sleep');
+    var h = '<div class="grip"></div><div class="sheet-head"><h3>' + title + '</h3><button class="close" data-x="close" aria-label="Close">✕</button></div>';
+    if (E.mode === 'add') {
+      h += '<div class="seg"><button data-type="feed" class="' + (isFeed ? 'sel' : '') + '">Feed</button><button data-type="sleep" class="' + (!isFeed ? 'sel' : '') + '">Sleep</button></div>';
+    }
+    h += '<div class="f-label">' + (isFeed ? 'Feed started' : 'Fell asleep') + '</div>';
+    if (E.mode === 'add' && !E.fromChart) h += '<div class="chips" id="e-days"></div>';
+    else h += '<div class="day-fixed">' + esc(dayLong(dayOffsetOf(E.start))) + '</div>';
+    h += stepperHTML('start', '<input class="time-in" type="time" id="e-start">');
+
+    if (isFeed) {
+      h += '<div class="f-label">Breasts</div><div class="choice feed">' +
+        '<button data-breasts="1">1 breast<small>20 min</small></button>' +
+        '<button data-breasts="2">2 breasts<small>40 min</small></button></div>';
+    } else {
+      var canRun = !otherRunning();
+      h += '<div class="f-label">Woke up</div>';
+      if (canRun) {
+        h += '<div class="choice sleep" style="margin-bottom:8px"><button data-asleep="1">Still asleep<small>timer keeps running</small></button>' +
+          '<button data-asleep="0">Woke up<small>set the time</small></button></div>';
+      }
+      h += '<div id="e-endbox"><div class="end-row"><input class="time-in" type="time" id="e-end">' +
+        '<button class="step" data-x="now">Just now</button></div>' +
+        '<div class="f-label">Duration</div><div class="dur-grid">' +
+          [30, 60, 90, 120, 150, 180].map(function (m) { return '<button class="step" data-durm="' + m + '">' + (m % 60 ? (m / 60).toFixed(1).replace('0.', '0.') : m / 60) + 'h</button>'; }).join('') +
+          '</div></div>';
+    }
+    h += '<div class="summary" id="e-sum"></div><div class="warn" id="e-warn" hidden></div><div class="err" id="e-err"></div>';
+    h += '<div class="actions"><button class="primary" id="e-save">Save</button>' +
+      (E.mode === 'edit' ? '<button class="del" id="e-del">Delete this ' + (isFeed ? 'feed' : 'sleep') + '</button>' : '') + '</div>';
+    $('sheet').innerHTML = h;
+    $('e-start').addEventListener('change', onStartInput);
+    $('e-start').addEventListener('input', onStartInput);
+    if (!isFeed) {
+      $('e-end').addEventListener('change', onEndInput);
+      $('e-end').addEventListener('input', onEndInput);
+    }
+    syncSheet();
+  }
+
+  function onStartInput() {
+    var v = fromInput($('e-start').value, dayOffsetOf(E.start));
+    if (v == null) return;
+    E.start = v;
+    E.touched = true;
+    syncSheet();
+  }
+  function onEndInput() {
+    var v = fromInput($('e-end').value, dayOffsetOf(E.start));
+    if (v == null) return;
+    if (v <= E.start) v += DAY; // woke up after midnight
+    E.end = v;
+    E.touched = true;
+    syncSheet();
+  }
+
+  function validate() {
+    var limit = now() + 2 * MIN;
+    if (E.start > limit) return E.type === 'feed' ? 'That start time is in the future.' : 'That fell-asleep time is in the future.';
+    if (E.type === 'sleep' && E.end != null) {
+      if (E.end <= E.start) return 'Woke-up time must be after fell-asleep time.';
+      if (E.end > limit) return 'Woke-up time is in the future. Pick "Still asleep" instead.';
+      if (E.end - E.start > DAY) return 'That sleep is longer than 24 hours.';
+    }
+    if (E.type === 'sleep' && E.end == null && otherRunning()) return 'Another sleep timer is already running.';
+    return '';
+  }
+
+  /** A gentle heads-up (not an error) when the entry overlaps another one. */
+  function overlapNote() {
+    var a = E.start, b = E.type === 'feed' ? E.end : (E.end == null ? now() : E.end);
+    var hit = null;
+    function check(kind, x) {
+      if (hit || x.id === E.id) return;
+      var xe = kind === 'sleep' ? endOf(x) : x.end;
+      if (Math.min(b, xe) - Math.max(a, x.start) > MIN) hit = { kind: kind, e: x, end: xe };
+    }
+    S.data.feeds.forEach(function (f) { check('feed', f); });
+    S.data.sleeps.forEach(function (s) { check('sleep', s); });
+    if (!hit) return '';
+    return 'Overlaps the ' + hit.kind + ' at ' + hm(hit.e.start) + '–' + (hit.e.end == null ? 'now' : hm(hit.end)) + '. Save anyway if that is right.';
+  }
+
+  function syncSheet() {
+    if (!E) return;
+    var k0 = dayOffsetOf(E.start);
+    var days = '';
+    var ks = [0, 1, 2, 3];
+    if (ks.indexOf(k0) < 0) ks.push(k0);
+    ks.forEach(function (k) {
+      days += '<button class="chip' + (k === k0 ? ' sel' : '') + '" data-dayk="' + k + '">' + (k === 0 ? dayLong(k) : WD[new Date(dayStart(k)).getDay()] + ' ' + new Date(dayStart(k)).getDate()) + '</button>';
+    });
+    if ($('e-days')) $('e-days').innerHTML = days;
+    if (document.activeElement !== $('e-start')) $('e-start').value = toInput(E.start);
+
+    var sum;
+    if (E.type === 'feed') {
+      E.end = E.start + FEED_MIN[E.breasts] * MIN;
+      document.querySelectorAll('.choice.feed button').forEach(function (b) {
+        b.classList.toggle('sel', Number(b.getAttribute('data-breasts')) === E.breasts);
+      });
+      sum = '<i class="sw feed"></i>' + dayLong(k0) + ', ' + hm(E.start) + ' → ' + hm(E.end) + ' · ' + FEED_MIN[E.breasts] + ' min';
+    } else {
+      var asleep = E.end == null;
+      document.querySelectorAll('.choice.sleep button').forEach(function (b) {
+        b.classList.toggle('sel', (b.getAttribute('data-asleep') === '1') === asleep);
+      });
+      $('e-endbox').hidden = asleep;
+      if (!asleep) {
+        if (document.activeElement !== $('e-end')) $('e-end').value = toInput(E.end);
+        document.querySelectorAll('[data-durm]').forEach(function (b) { b.classList.toggle('sel', Number(b.getAttribute('data-durm')) * MIN === E.end - E.start); });
+        sum = '<i class="sw sleep"></i>' + dayLong(k0) + ', ' + hm(E.start) + ' → ' + hm(E.end) +
+          (dayOffsetOf(E.end) !== k0 ? ' (next day)' : '') + ' · ' + dur(E.end - E.start);
+      } else {
+        sum = '<i class="sw sleep"></i>Asleep since ' + hm(E.start) + ' · ' + dur(now() - E.start) + ' so far';
+      }
+    }
+    $('e-sum').innerHTML = sum;
+    if (document.querySelector('.day-fixed')) document.querySelector('.day-fixed').textContent = dayLong(dayOffsetOf(E.start));
+    var ov = (E.mode === 'edit' || E.touched) ? overlapNote() : '';
+    $('e-warn').hidden = !ov;
+    $('e-warn').textContent = ov;
+    var err = validate();
+    $('e-err').textContent = err;
+    $('e-save').disabled = !!err || E.saving;
+    $('e-save').textContent = E.saving ? 'Saving…' : 'Save';
+  }
+
+  $('sheet').addEventListener('click', function (ev) {
+    if (!E) return;
+    var t = ev.target.closest('button');
+    if (!t) return;
+    if (t.getAttribute('data-x') === 'close') return closeSheet();
+    if (t.hasAttribute('data-type')) {
+      var type = t.getAttribute('data-type');
+      if (type !== E.type) {
+        E.type = type;
+        if (!E.touched && !E.fromChart) E.start = type === 'feed' ? round5(now() - 40 * MIN) : round5(now() - 60 * MIN);
+        E.end = type === 'sleep' ? Math.min(E.start + 60 * MIN, floorMin(now())) : null;
+        if (type === 'sleep' && E.end <= E.start) E.end = null;
+        buildSheet();
+      }
+      return;
+    }
+    if (t.hasAttribute('data-dayk')) {
+      var k = Number(t.getAttribute('data-dayk'));
+      var shift = dayStart(k) - dayStart(dayOffsetOf(E.start));
+      E.start += shift;
+      if (E.type === 'sleep' && E.end != null) E.end += shift; // move the whole sleep to that day
+      E.touched = true;
+      return syncSheet();
+    }
+    if (t.hasAttribute('data-step')) {
+      var d = Number(t.getAttribute('data-d')) * MIN;
+      if (t.getAttribute('data-step') === 'start') E.start += d; else E.end += d;
+      E.touched = true;
+      return syncSheet();
+    }
+    if (t.hasAttribute('data-durm')) { E.end = E.start + Number(t.getAttribute('data-durm')) * MIN; E.touched = true; return syncSheet(); }
+    if (t.hasAttribute('data-breasts')) { E.breasts = Number(t.getAttribute('data-breasts')); return syncSheet(); }
+    if (t.hasAttribute('data-asleep')) {
+      if (t.getAttribute('data-asleep') === '1') E.end = null;
+      else if (E.end == null) E.end = Math.max(E.start + 5 * MIN, floorMin(now()));
+      return syncSheet();
+    }
+    if (t.getAttribute('data-x') === 'now') { E.end = floorMin(now()); E.touched = true; return syncSheet(); }
+    if (t.id === 'e-save') return save();
+    if (t.id === 'e-del') return del(t);
+  });
+
+  function save() {
+    if (validate() || E.saving) return;
+    E.saving = true;
+    syncSheet();
+    var op = E.type === 'feed' ? 'saveFeed' : 'saveSleep';
+    var payload = E.type === 'feed'
+      ? { id: E.id, start: E.start, breasts: E.breasts }
+      : { id: E.id, start: E.start, end: E.end };
+    act(op, payload).then(function (r) {
+      closeSheet();
+      S.day = Math.min(Math.max(dayOffsetOf(payload.start), 0), DAYS_SHOWN - 1);
+      render();
+      toast(r.message);
+    }).catch(function (e) {
+      if (!E) return;
+      E.saving = false;
+      syncSheet();
+      $('e-err').textContent = errText(e);
+    });
+  }
+
+  function del(btn) {
+    if (!E.armed) {
+      E.armed = true;
+      btn.classList.add('armed');
+      btn.textContent = 'Tap again to delete';
+      setTimeout(function () { if (E && E.armed) { E.armed = false; btn.classList.remove('armed'); btn.textContent = 'Delete this ' + (E.type === 'feed' ? 'feed' : 'sleep'); } }, 3500);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Deleting…';
+    act(E.type === 'feed' ? 'deleteFeed' : 'deleteSleep', { id: E.id }).then(function (r) {
+      closeSheet();
+      toast(r.message);
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = 'Delete this ' + (E.type === 'feed' ? 'feed' : 'sleep');
+      $('e-err').textContent = errText(e);
+    });
+  }
+
+  // ------------------------------------------------------------ live updates
+  render();
+  setInterval(function () {
+    if (document.hidden) return;
+    renderStatus();
+    renderChart();
+    if (E && E.type === 'sleep' && E.end == null) syncSheet();
+  }, 30000);
+  setInterval(function () {
+    var r = running();
+    if (r && !document.hidden) $('q-sleep-main').textContent = clock(now() - r.start);
+  }, 1000);
+  setInterval(function () { if (!document.hidden && !E) refresh(false); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(false); });
+  window.addEventListener('focus', function () { refresh(false); });
+})();
+</script>
+<div id="connect" hidden style="position:fixed;inset:0;z-index:100;background:var(--bg);padding:max(24px,env(safe-area-inset-top)) 20px 24px;overflow:auto">
+  <div style="max-width:460px;margin:0 auto">
+    <h1 style="font-size:26px;margin:10px 0 8px">Connect this phone</h1>
+    <p style="color:var(--text2);margin:0 0 16px">Paste the family link once. It is kept only on this phone.</p>
+    <input id="connect-in" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false"
+      style="width:100%;box-sizing:border-box;font:inherit;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--text)">
+    <div id="connect-err" style="color:#c0392b;min-height:22px;margin:8px 2px"></div>
+    <button id="connect-go" style="width:100%;border:0;border-radius:14px;padding:15px;font:700 17px/1 inherit;background:var(--text);color:var(--bg)">Connect</button>
+  </div>
+</div>
+<script>
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (window.APP_NEEDS_LINK) {
+    var box = document.getElementById('connect'); box.hidden = false;
+    document.getElementById('connect-go').onclick = function () {
+      var v = document.getElementById('connect-in').value.trim();
+      var m = /https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.exec(v);
+      if (!m) { document.getElementById('connect-err').textContent = 'That does not look like the family link. It starts with https://script.google.com/macros/s/'; return; }
+      localStorage.setItem('bt-api', m[0]); location.reload();
+    };
+    return;
+  }
+  // Fresh data right away (the page starts from what this phone saw last time).
+  window.dispatchEvent(new Event('focus'));
+  // Home-screen shortcut: log it, then drop ?do= so a reload does not log it twice.
+  var q = new URLSearchParams(location.search), d = q.get('do');
+  if (d) {
+    q.delete('do');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+    var btn = d === 'sleep' ? document.getElementById('q-sleep') : document.querySelector('.qbtn.feed[data-breasts="' + (d === 'feed2' ? 2 : 1) + '"]');
+    if (btn) setTimeout(function () { btn.click(); }, 50);
+  }
+})();
+</script>
+</body>
+</html>
