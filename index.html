@@ -161,6 +161,18 @@
   .pb.feed { background: var(--feed-tint); }
   .pb.sleep { background: var(--sleep-tint); }
   .pop-hint { font-size: 12px; color: var(--text2); text-align: center; margin-top: 8px; }
+  .sug {
+    position: absolute; left: 3px; right: 3px; z-index: 2; padding: 0; border-radius: 6px; min-height: 14px;
+    border: 2px dashed var(--feed); background: color-mix(in srgb, var(--feed) 7%, transparent);
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: var(--feed); line-height: 1;
+  }
+  .sug.sleep { border-color: var(--sleep); background: color-mix(in srgb, var(--sleep) 7%, transparent); color: var(--sleep); }
+  .sug::after { content: ""; position: absolute; inset: -4px 0; }
+  .sug.on { z-index: 4; border-style: solid; box-shadow: 0 0 0 2px var(--surface), 0 4px 12px rgba(0,0,0,.25); }
+  .pop-why { font-size: 14px; color: var(--text2); margin: -4px 0 10px; line-height: 1.4; }
+  .pop-q { display: inline-flex; align-items: center; gap: 6px; }
+  .pb.yes { background: var(--text); color: var(--surface); }
+  .pb.plain { background: var(--grid); }
   .now-line { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px solid var(--text); opacity: 0.55; pointer-events: none; }
   .now-line::before { content: ""; position: absolute; left: -3px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
 
@@ -340,7 +352,7 @@
   window.google = { script: { run: runner(null, null) } };
   window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 20, 2: 40 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
   window.APP_NEEDS_LINK = !API;
-  window.APP_VERSION = '202612121436';
+  window.APP_VERSION = '202612121443';
 })();
 </script>
 <script>document.getElementById('setup-link').href = BOOT.appUrl + '?page=setup';</script>
@@ -423,6 +435,12 @@
   function findEntry(kind, id) {
     var list = kind === 'feed' ? S.data.feeds : S.data.sleeps;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function findSug(id) {
+    var l = S.data.suggestions || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
     return null;
   }
 
@@ -516,7 +534,9 @@
     for (var h = 0; h <= 24; h++) html += '<span class="' + (h % 3 ? 'minor' : '') + '" style="top:calc(var(--hp) * ' + h + ')">' + pad(h) + '</span>';
     html += '</div>';
     for (k = DAYS_SHOWN - 1; k >= 0; k--) html += '<div class="ch-col' + (k === S.day ? ' sel' : '') + '" data-day="' + k + '">' + blocks(k) + '</div>';
+    if (SEL && SEL.sug && !findSug(SEL.sug)) SEL = null;
     if (SEL && SEL.ghost) html += popHTML();
+    else if (SEL && SEL.sug) html += sugPopHTML(findSug(SEL.sug));
     $('chart').innerHTML = html;
     placePop();
   }
@@ -542,6 +562,12 @@
     });
     S.data.feeds.forEach(function (f) {
       blk('feed', f, f.start, f.end, 'Feed ' + hm(f.start) + '–' + hm(f.end) + ', ' + f.breasts + ' breast' + (f.breasts === 2 ? 's' : ''));
+    });
+    (S.data.suggestions || []).forEach(function (g) {
+      if (g.end <= a || g.start >= b) return;
+      var st = y(Math.max(g.start, a)), sb = y(Math.min(g.end, b)), on = SEL && SEL.sug === g.id;
+      out += '<button class="sug ' + g.kind + (on ? ' on' : '') + '" data-sid="' + esc(g.id) + '" style="top:' + st.toFixed(1) + 'px;height:' + Math.max(sb - st, 14).toFixed(1) +
+        'px" aria-label="Suggestion: missed ' + g.kind + ' ' + hm(g.start) + '–' + hm(g.end) + '?">?</button>';
     });
     if (SEL && SEL.ghost && SEL.end > a && SEL.start < b) {
       var gt = y(Math.max(SEL.start, a)), gb = y(Math.min(SEL.end, b));
@@ -762,6 +788,12 @@
   }
 
   function tapAt(target, x, y) {
+    var sg = target.closest('.sug');
+    if (sg) {
+      var id = sg.getAttribute('data-sid');
+      SEL = SEL && SEL.sug === id ? null : { sug: id };
+      return renderChart();
+    }
     var b = target.closest('.blk');
     if (b) {
       SEL = null;
@@ -833,8 +865,50 @@
       '<button class="pb sleep" data-g="sl">Sleep<small>' + dur(g.end - g.start) + '</small></button>' +
       '</div><div class="pop-hint">Drag the box or its handles to change the time</div></div>';
   }
+  // AI suggestions: a dashed box where an entry may be missing. Yes logs it, Edit opens the editor, No hides it for good.
+  function sugPopHTML(g) {
+    var isFeed = g.kind === 'feed';
+    return '<div class="pop" role="dialog" aria-label="Suggestion">' +
+      '<div class="pop-head"><span class="pop-q"><i class="sw ' + g.kind + '"></i>Missed a ' + g.kind + '?</span>' +
+      '<button class="pop-x" data-s="x" aria-label="Close">✕</button></div>' +
+      '<div class="pop-why"><b>' + esc(dayLong(dayOffsetOf(g.start))) + ', ' + hm(g.start) + '–' + hm(g.end) +
+      (isFeed ? ' · ' + (g.breasts === 2 ? '2 breasts' : '1 breast') : ' · ' + dur(g.end - g.start)) + '</b><br>' + esc(g.reason) + '</div>' +
+      '<div class="pop-row">' +
+      '<button class="pb yes" data-s="yes">Yes</button>' +
+      '<button class="pb plain" data-s="edit">Edit times</button>' +
+      '<button class="pb plain" data-s="no">No</button>' +
+      '</div><div class="pop-hint">Suggested by Claude from the gaps in your log</div></div>';
+  }
+  function dropSug(id) { S.data.suggestions = (S.data.suggestions || []).filter(function (x) { return x.id !== id; }); }
+  function sugAction(w) {
+    var g = findSug(SEL && SEL.sug);
+    if (w === 'x' || !g) { SEL = null; return renderChart(); }
+    SEL = null;
+    if (w === 'edit') { renderChart(); return openSuggestion(g); }
+    dropSug(g.id);
+    buzz();
+    if (w === 'no') {
+      renderChart();
+      return queueAct('dismissSuggestion', { id: g.id }).then(function (r) {
+        toast(r.message, { action: 'Undo', onAction: function () { queueAct('reopenSuggestion', { id: g.id }).then(function () { toast('Undone'); }).catch(failed); } });
+      }).catch(failed);
+    }
+    var tmp = g.kind === 'feed' ? { id: 'tmp', start: g.start, end: g.end, breasts: g.breasts } : { id: 'tmp', start: g.start, end: g.end };
+    S.data[g.kind === 'feed' ? 'feeds' : 'sleeps'].push(tmp);
+    renderChart();
+    renderStatus();
+    queueAct('acceptSuggestion', { id: g.id }).then(function (r) { sugDone(r, g.id); }).catch(failed);
+  }
+  function sugDone(r, sid) {
+    toast(r.message, { action: 'Undo', onAction: function () {
+      queueAct(r.kind === 'feed' ? 'deleteFeed' : 'deleteSleep', { id: r.id })
+        .then(function () { return queueAct('reopenSuggestion', { id: sid }); })
+        .then(function () { toast('Undone'); }).catch(failed);
+    } });
+  }
+
   function placePop() {
-    var pop = chartEl.querySelector('.pop'), gs = chartEl.querySelectorAll('.ghost');
+    var pop = chartEl.querySelector('.pop'), gs = chartEl.querySelectorAll('.ghost, .sug.on');
     if (!pop || !gs.length) return;
     var cr = chartEl.getBoundingClientRect();
     var top = gs[0].getBoundingClientRect().top - cr.top, bot = gs[gs.length - 1].getBoundingClientRect().bottom - cr.top;
@@ -867,6 +941,8 @@
   chartEl.addEventListener('contextmenu', function (ev) { if (ev.target.closest('.ch-col')) ev.preventDefault(); });
   // Clicks: popup buttons, day headers, and the keyboard (taps on the columns are handled above).
   chartEl.addEventListener('click', function (ev) {
+    var sb = ev.target.closest('.pop [data-s]');
+    if (sb) return sugAction(sb.getAttribute('data-s'));
     var pb = ev.target.closest('.pop [data-g]');
     if (pb) {
       var w = pb.getAttribute('data-g');
@@ -876,6 +952,8 @@
     var head = ev.target.closest('.ch-head');
     if (head) return selectDay(Number(head.getAttribute('data-day')));
     if (ev.detail !== 0) return;
+    var kb = ev.target.closest('.sug');
+    if (kb) { SEL = { sug: kb.getAttribute('data-sid') }; return renderChart(); }
     var b = ev.target.closest('.blk');
     if (b) openEdit(b.getAttribute('data-kind'), b.getAttribute('data-id'));
   });
@@ -910,6 +988,12 @@
     openSheet();
   }
 
+  function openSuggestion(g) {
+    E = { mode: 'add', type: g.kind, id: null, sugId: g.id, start: g.start, breasts: g.breasts || 1, end: g.kind === 'sleep' ? g.end : null,
+      armed: false, saving: false, touched: true, fromChart: true };
+    openSheet();
+  }
+
   function openEdit(kind, id) {
     var e = findEntry(kind, id);
     if (!e) { toast('That entry was changed on the other phone. Refreshing.'); refresh(); return; }
@@ -940,9 +1024,9 @@
 
   function buildSheet() {
     var isFeed = E.type === 'feed';
-    var title = (E.mode === 'add' ? 'Add ' : 'Edit ') + (isFeed ? 'feed' : 'sleep');
+    var title = (E.sugId ? 'Missed ' : E.mode === 'add' ? 'Add ' : 'Edit ') + (isFeed ? 'feed' : 'sleep');
     var h = '<div class="grip"></div><div class="sheet-head"><h3>' + title + '</h3><button class="close" data-x="close" aria-label="Close">✕</button></div>';
-    if (E.mode === 'add') {
+    if (E.mode === 'add' && !E.sugId) {
       h += '<div class="seg"><button data-type="feed" class="' + (isFeed ? 'sel' : '') + '">Feed</button><button data-type="sleep" class="' + (!isFeed ? 'sel' : '') + '">Sleep</button></div>';
     }
     h += '<div class="f-label">' + (isFeed ? 'Feed started' : 'Fell asleep') + '</div>';
@@ -1114,15 +1198,16 @@
     if (validate() || E.saving) return;
     E.saving = true;
     syncSheet();
-    var op = E.type === 'feed' ? 'saveFeed' : 'saveSleep';
+    var op = E.sugId ? 'acceptSuggestion' : E.type === 'feed' ? 'saveFeed' : 'saveSleep';
     var payload = E.type === 'feed'
-      ? { id: E.id, start: E.start, breasts: E.breasts }
-      : { id: E.id, start: E.start, end: E.end };
+      ? { id: E.sugId || E.id, start: E.start, breasts: E.breasts }
+      : { id: E.sugId || E.id, start: E.start, end: E.end };
+    var sid = E.sugId;
     act(op, payload).then(function (r) {
       closeSheet();
       S.day = Math.min(Math.max(dayOffsetOf(payload.start), 0), DAYS_SHOWN - 1);
       render();
-      toast(r.message);
+      if (sid) sugDone(r, sid); else toast(r.message);
     }).catch(function (e) {
       if (!E) return;
       E.saving = false;
