@@ -297,8 +297,8 @@
 
   <section class="quick">
     <div class="quick-row">
-      <button class="qbtn feed" data-breasts="1"><span class="q-main">1 breast</span><span class="q-sub">just finished · 15 min</span></button>
-      <button class="qbtn feed" data-breasts="2"><span class="q-main">2 breasts</span><span class="q-sub">just finished · 30 min</span></button>
+      <button class="qbtn feed" data-breasts="1"><span class="q-main">1 breast</span><span class="q-sub">just finished · 10 min</span></button>
+      <button class="qbtn feed" data-breasts="2"><span class="q-main">2 breasts</span><span class="q-sub">just finished · 20 min</span></button>
     </div>
     <button class="qbtn sleep" id="q-sleep"><span class="q-main" id="q-sleep-main">Fell asleep</span><span class="q-sub" id="q-sleep-sub">start the sleep timer</span></button>
   </section>
@@ -350,9 +350,9 @@
     };
   }
   window.google = { script: { run: runner(null, null) } };
-  window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 15, 2: 30 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
+  window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 10, 2: 20 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
   window.APP_NEEDS_LINK = !API;
-  window.APP_VERSION = '202612121520';
+  window.APP_VERSION = '202612130642';
 })();
 </script>
 <script>document.getElementById('setup-link').href = BOOT.appUrl + '?page=setup';</script>
