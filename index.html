@@ -318,7 +318,7 @@
 <button class="fab" id="add-btn">+ Add</button>
 <div class="backdrop" id="backdrop" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
-<div class="toast" id="toast" hidden><span class="t-msg" id="toast-msg"></span><button id="toast-act" hidden></button></div>
+<div class="toast" id="toast" hidden><span class="t-msg" id="toast-msg"></span><button id="toast-undo" hidden>Undo</button><button id="toast-act" hidden></button></div>
 
 <script>
 /* Installable-app bridge: stands in for google.script.run and the server-filled BOOT. */
@@ -352,7 +352,7 @@
   window.google = { script: { run: runner(null, null) } };
   window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 10, 2: 20 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
   window.APP_NEEDS_LINK = !API;
-  window.APP_VERSION = '202612130701';
+  window.APP_VERSION = '202612130711';
 })();
 </script>
 <script>document.getElementById('setup-link').href = BOOT.appUrl + '?page=setup';</script>
@@ -633,11 +633,25 @@
       btn.textContent = opt.action;
       btn.onclick = function () { hideToast(); opt.onAction(); };
     }
+    var u = $('toast-undo');
+    u.hidden = !opt.undo;
+    if (opt.undo) u.onclick = function () { hideToast(); opt.undo(); };
     $('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, opt.error ? 7000 : 5000);
+    toastTimer = setTimeout(hideToast, opt.error ? 7000 : opt.undo ? 8000 : 5000);
   }
   function hideToast() { $('toast').hidden = true; }
+  // Undo the last feed/sleep button press (from either phone; the server refuses if it was changed since).
+  function undoPress(token) {
+    act('undo', { token: token }).then(function (r) { toast(r.message); })
+      .catch(function (e) { toast(errText(e), { error: true }); });
+  }
+  function pressToast(r, kind, id) {
+    toast(r.message, {
+      undo: r.undoToken ? function () { undoPress(r.undoToken); } : null,
+      action: id ? 'Edit' : null, onAction: function () { openEdit(kind, id); }
+    });
+  }
   function buzz() { if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {} }
 
   // ------------------------------------------------------------ quick buttons
@@ -652,7 +666,7 @@
       buzz();
       setBusy(btn, true);
       act('quickFeed', { breasts: Number(btn.getAttribute('data-breasts')) }).then(function (r) {
-        toast(r.message, { action: 'Edit', onAction: function () { openEdit('feed', r.feedId); } });
+        pressToast(r, 'feed', r.feedId);
       }).catch(function (e) { toast(errText(e), { error: true }); })
         .then(function () { setBusy(btn, false); });
     });
@@ -663,7 +677,7 @@
     var btn = $('q-sleep');
     setBusy(btn, true);
     act('toggleSleep').then(function (r) {
-      toast(r.message, r.sleepId ? { action: 'Edit', onAction: function () { openEdit('sleep', r.sleepId); } } : {});
+      pressToast(r, 'sleep', r.sleepId);
     }).catch(function (e) { toast(errText(e), { error: true }); })
       .then(function () { setBusy(btn, false); });
   });
