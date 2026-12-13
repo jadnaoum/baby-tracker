@@ -352,7 +352,7 @@
   window.google = { script: { run: runner(null, null) } };
   window.BOOT = { test: test, appUrl: API || '', feedMinutes: { 1: 10, 2: 20 }, data: load() || { now: Date.now(), feeds: [], sleeps: [] } };
   window.APP_NEEDS_LINK = !API;
-  window.APP_VERSION = '202612130711';
+  window.APP_VERSION = '202612130722';
 })();
 </script>
 <script>document.getElementById('setup-link').href = BOOT.appUrl + '?page=setup';</script>
@@ -363,6 +363,12 @@
   var FEED_MIN = BOOT.feedMinutes;
   var DAYS_SHOWN = 4;
   var S = { data: BOOT.data, test: BOOT.test, day: 0, busy: false };
+  // This phone's id, so Undo only takes back this phone's press when both phones pressed the same button.
+  var DEV = (function () {
+    var k = 'bt-dev', v = null;
+    try { v = localStorage.getItem(k); if (!v) { v = 'app-' + Math.random().toString(36).slice(2, 10); localStorage.setItem(k, v); } } catch (e) {}
+    return v || 'app-' + Math.random().toString(36).slice(2, 10);
+  })();
   var E = null; // the entry open in the editor
   var $ = function (id) { return document.getElementById(id); };
 
@@ -638,12 +644,12 @@
     if (opt.undo) u.onclick = function () { hideToast(); opt.undo(); };
     $('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, opt.error ? 7000 : opt.undo ? 8000 : 5000);
+    toastTimer = setTimeout(hideToast, opt.error ? 7000 : opt.undo ? 3000 : 5000);
   }
   function hideToast() { $('toast').hidden = true; }
   // Undo the last feed/sleep button press (from either phone; the server refuses if it was changed since).
   function undoPress(token) {
-    act('undo', { token: token }).then(function (r) { toast(r.message); })
+    act('undo', { token: token, dev: DEV }).then(function (r) { toast(r.message); })
       .catch(function (e) { toast(errText(e), { error: true }); });
   }
   function pressToast(r, kind, id) {
@@ -665,7 +671,7 @@
       if (S.busy) return;
       buzz();
       setBusy(btn, true);
-      act('quickFeed', { breasts: Number(btn.getAttribute('data-breasts')) }).then(function (r) {
+      act('quickFeed', { breasts: Number(btn.getAttribute('data-breasts')), dev: DEV }).then(function (r) {
         pressToast(r, 'feed', r.feedId);
       }).catch(function (e) { toast(errText(e), { error: true }); })
         .then(function () { setBusy(btn, false); });
@@ -676,7 +682,7 @@
     buzz();
     var btn = $('q-sleep');
     setBusy(btn, true);
-    act('toggleSleep').then(function (r) {
+    act('toggleSleep', { dev: DEV }).then(function (r) {
       pressToast(r, 'sleep', r.sleepId);
     }).catch(function (e) { toast(errText(e), { error: true }); })
       .then(function () { setBusy(btn, false); });
